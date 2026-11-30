@@ -3,7 +3,7 @@ cd "$(dirname "$0")/.."
 
 TRAIN="python -m scripts.train_subtask1"
 
-for seed in 42 43 44; do
+for seed in 42 43 44 45 46; do
   $TRAIN --seed $seed --output-dir outputs/baseline_seed$seed
   $TRAIN --seed $seed --output-dir outputs/llm_all_seed$seed \
     --families style discourse causal_connectives causal_predicates syntax
