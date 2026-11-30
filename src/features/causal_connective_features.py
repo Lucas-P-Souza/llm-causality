@@ -1,10 +1,10 @@
-"""Causal connective features with syntactic disambiguation for ambiguous cues."""
+"""Causal connective, conditional, purpose-gerund, and temporal-cue features."""
 
 from __future__ import annotations
 
 from spacy.tokens import Doc
 
-from src.features.base import count_phrases, doc_words
+from src.features.base import count_phrases
 
 MULTI_CAUSAL_CONNS = (
     "as a result of",
@@ -21,11 +21,12 @@ MULTI_CAUSAL_CONNS = (
     "so that",
 )
 SINGLE_CAUSAL_CONNS = {"because", "therefore", "thus", "hence", "consequently"}
-SUBORDINATING_CONNS = {"since", "as"}
+CONDITIONAL_WORDS = {"if", "unless"}
+TEMPORAL_WORDS = {"after", "following", "when", "before", "amid", "since"}
 
 
 def extract_causal_connective_features(docs: list[Doc]) -> list[dict[str, float]]:
-    """Count explicit and syntactically disambiguated causal connectives per doc.
+    """Extract explicit causal connectives, conditionals, for+VBG, and temporal connectors.
 
     Args:
         docs: Parsed spaCy Doc objects for one dataset split.
@@ -35,17 +36,23 @@ def extract_causal_connective_features(docs: list[Doc]) -> list[dict[str, float]
     """
     rows: list[dict[str, float]] = []
     for doc in docs:
-        words = doc_words(doc)
-        n_words = max(len(words), 1)
-        count = count_phrases(doc, MULTI_CAUSAL_CONNS, SINGLE_CAUSAL_CONNS)
-        # Filter "since"/"as" to subordinating clauses to skip temporal/prepositional uses.
-        count += sum(1 for t in doc if t.lower_ in SUBORDINATING_CONNS and t.dep_ == "mark")
-        # Keep "following" only as a preposition ("following the blast"), not as a verb.
-        count += sum(1 for t in doc if t.lower_ == "following" and t.dep_ == "prep")
+        explicit_count = count_phrases(doc, MULTI_CAUSAL_CONNS, SINGLE_CAUSAL_CONNS)
+        conditional = any(t.lower_ in CONDITIONAL_WORDS and t.dep_ == "mark" for t in doc)
+        # Corpus-adapted reason construction ("arrested for protesting", "fined for blocking").
+        for_ving = any(
+            t.lower_ == "for" and any(child.tag_ == "VBG" for child in t.children)
+            for t in doc
+        )
+        # Corpus-adapted news temporal links ("after X", "following X") that often express cause.
+        temporal_conn = any(
+            t.lower_ in TEMPORAL_WORDS and t.dep_ in {"prep", "mark"} for t in doc
+        )
         rows.append(
             {
-                "has_causal_conn": float(count > 0),
-                "causal_conn_rate": count / n_words,
+                "has_causal_conn": float(explicit_count > 0),
+                "conditional": float(conditional),
+                "for_ving": float(for_ving),
+                "temporal_conn": float(temporal_conn),
             }
         )
     return rows
