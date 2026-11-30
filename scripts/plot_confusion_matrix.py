@@ -11,6 +11,7 @@ def parse_args():
         "runs", nargs="+", help="run directories containing dev_predictions.jsonl"
     )
     parser.add_argument("--output", default="outputs/confusion_matrix.png")
+    parser.add_argument("--title", default="")
     return parser.parse_args()
 
 
@@ -23,7 +24,14 @@ def main():
     display = ConfusionMatrixDisplay.from_predictions(
         predictions["y_true"],
         predictions["y_pred"],
+        display_labels=["non causal", "causal"],
+        normalize="true",
+        values_format=".1%",
+        cmap="Blues",
+        colorbar=False,
     )
+    display.ax_.set_title(args.title or f"{len(args.runs)} runs, dev")
+    display.figure_.tight_layout()
     display.figure_.savefig(args.output, dpi=200)
 
 
