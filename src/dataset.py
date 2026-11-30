@@ -25,19 +25,25 @@ def load_features(split, families, indices):
 
 
 class CausalityDataset(Dataset):
-    def __init__(self, split, tokenizer, max_length=MAX_LENGTH):
+    def __init__(self, split, tokenizer, families=(), max_length=MAX_LENGTH):
         self.rows = read_split(split)
         self.encodings = tokenizer(
             [row["text"] for row in self.rows], truncation=True, max_length=max_length
+        )
+        self.features = (
+            load_features(split, families, [row["index"] for row in self.rows]) if families else None
         )
 
     def __len__(self):
         return len(self.rows)
 
     def __getitem__(self, i):
-        return {
+        item = {
             "label": self.rows[i]["label"],
             "input_ids": self.encodings["input_ids"][i],
             "attention_mask": self.encodings["attention_mask"][i],
         }
+        if self.features is not None:
+            item["features"] = self.features[i].tolist()
+        return item
 
