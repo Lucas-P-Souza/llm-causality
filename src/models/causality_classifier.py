@@ -11,15 +11,17 @@ class CausalityClassifier(nn.Module):
         self.encoder = AutoModel.from_pretrained(model_name)
         self.hidden_size = self.encoder.config.hidden_size
         self.llm_projection = nn.Linear(self.hidden_size, PROJECTION_SIZE)
-        self.feature_projection = (
-            nn.Linear(num_features, PROJECTION_SIZE) if num_features else None
-        )
         self.classifier = nn.Sequential(
             nn.Dropout(dropout),
             nn.Linear(PROJECTION_SIZE, 512),
             nn.GELU(),
             nn.Linear(512, num_labels),
         )
+        self.feature_projection = None
+        if num_features:
+            self.feature_projection = nn.Linear(num_features, PROJECTION_SIZE)
+            nn.init.zeros_(self.feature_projection.weight)
+            nn.init.zeros_(self.feature_projection.bias)
 
     def forward(self, input_ids, attention_mask, features=None, labels=None):
         hidden = self.encoder(input_ids=input_ids, attention_mask=attention_mask).last_hidden_state
