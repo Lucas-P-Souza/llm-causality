@@ -5,6 +5,8 @@ from pathlib import Path
 import pandas as pd
 import torch
 from sklearn.metrics import accuracy_score, f1_score, precision_recall_fscore_support
+from sklearn.model_selection import StratifiedKFold
+from torch.utils.data import Subset
 from transformers import (
     AutoTokenizer,
     DataCollatorWithPadding,
@@ -28,6 +30,8 @@ def parse_args():
     parser.add_argument("--head-learning-rate", type=float, default=1e-4)
     parser.add_argument("--families", nargs="*", default=[])
     parser.add_argument("--features-dir", default="features_cache")
+    parser.add_argument("--fold", type=int, default=None)
+    parser.add_argument("--num-folds", type=int, default=5)
     return parser.parse_args()
 
 
@@ -38,6 +42,15 @@ def main():
     tokenizer = AutoTokenizer.from_pretrained(args.model)
     train_dataset = CausalityDataset("train", tokenizer, args.families, args.features_dir)
     num_features = train_dataset.features.shape[1] if args.families else 0
+    eval_dataset = CausalityDataset("dev", tokenizer, args.families, args.features_dir)
+    eval_rows = eval_dataset.rows
+    if args.fold is not None:
+        labels = [row["label"] for row in train_dataset.rows]
+        folds = StratifiedKFold(n_splits=args.num_folds, shuffle=True, random_state=0)
+        train_idx, eval_idx = list(folds.split(labels, labels))[args.fold]
+        eval_rows = [train_dataset.rows[i] for i in eval_idx]
+        eval_dataset = Subset(train_dataset, eval_idx)
+        train_dataset = Subset(train_dataset, train_idx)
     model = CausalityClassifier(args.model, num_features=num_features)
     head_params = [p for n, p in model.named_parameters() if not n.startswith("encoder.")]
     optimizer = torch.optim.AdamW(
@@ -70,8 +83,7 @@ def main():
     )
     train_result = trainer.train()
 
-    dev_dataset = CausalityDataset("dev", tokenizer, args.families, args.features_dir)
-    output = trainer.predict(dev_dataset)
+    output = trainer.predict(eval_dataset)
     logits = torch.tensor(output.predictions)
     y_pred = logits.argmax(dim=-1).tolist()
     y_true = output.label_ids.tolist()
@@ -85,6 +97,7 @@ def main():
         "seed": args.seed,
         "families": args.families,
         "num_ling_features": num_features,
+        "eval_set": "dev" if args.fold is None else f"train_fold{args.fold}",
         "dev_macro_f1": f1_score(y_true, y_pred, average="macro"),
         "dev_accuracy": accuracy_score(y_true, y_pred),
         "dev_precision": precision.tolist(),
@@ -97,7 +110,7 @@ def main():
     (output_dir / "metrics.json").write_text(json.dumps(metrics, indent=2))
     pd.DataFrame(
         {
-            "index": [row["index"] for row in dev_dataset.rows],
+            "index": [row["index"] for row in eval_rows],
             "y_true": y_true,
             "y_pred": y_pred,
             "probs": logits.softmax(dim=-1).tolist(),
