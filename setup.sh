@@ -9,9 +9,6 @@ version="$("$PYTHON" -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
 [ -d .venv ] || "$PYTHON" -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-
-# cu130 needs NVIDIA driver 580+ (CERV -> 580)
-python -m pip install "torch==2.14.1" --index-url https://download.pytorch.org/whl/cu130
 python -m pip install -r requirements.txt
 python -m spacy download en_core_web_sm
 
