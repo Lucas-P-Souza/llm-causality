@@ -1,3 +1,7 @@
+"""Compare candidate linguistic features (ours vs. papers) across 5 train batches."""
+
+from __future__ import annotations
+
 import json
 import re
 from pathlib import Path
@@ -6,6 +10,7 @@ import numpy as np
 import spacy
 import textstat
 from sklearn.model_selection import StratifiedKFold
+from spacy.tokens import Doc, Token
 from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
 
 TRAIN_PATH = Path(__file__).resolve().parent.parent / "data" / "causality-detection-train.jsonl"
@@ -42,7 +47,17 @@ CAUSAL_PREDS = {
 }
 
 
-def count_phrases(text, multi_phrases, single_words):
+def count_phrases(text: str, multi_phrases: list[str], single_words: set[str]) -> int:
+    """Count multi-word phrases first, remove them, then count remaining single-word matches.
+
+    Args:
+        text: Lowercased space-separated token string.
+        multi_phrases: Multi-word expressions ordered before single tokens.
+        single_words: Single-word tokens to match after multi-word removal.
+
+    Returns:
+        Total number of phrase and word occurrences without double counting.
+    """
     count = 0
     rest = text
     for phrase in multi_phrases:
@@ -54,8 +69,9 @@ def count_phrases(text, multi_phrases, single_words):
     return count
 
 
-def max_tree_depth(doc):
-    def depth(token):
+def max_tree_depth(doc: Doc) -> int:
+    """Compute the maximum dependency tree depth of a spaCy document."""
+    def depth(token: Token) -> int:
         children = list(token.children)
         return 1 if not children else 1 + max(depth(c) for c in children)
 
@@ -63,7 +79,8 @@ def max_tree_depth(doc):
     return max((depth(r) for r in roots), default=0)
 
 
-def extract_our_features(doc):
+def extract_our_features(doc: Doc) -> dict[str, float]:
+    """Extract features motivated by manual inspection of train and causal syntax."""
     words = [t for t in doc if not t.is_punct and not t.is_space]
     n_words = max(len(words), 1)
     norm_text = " ".join(t.lower_ for t in doc)
@@ -108,7 +125,8 @@ def extract_our_features(doc):
     }
 
 
-def extract_paper_features(doc, analyzer):
+def extract_paper_features(doc: Doc, analyzer: SentimentIntensityAnalyzer) -> dict[str, float]:
+    """Extract surface, modal, sentiment, and readability indicators from [5, 6]."""
     words = [t for t in doc if not t.is_punct and not t.is_space]
     n_words = max(len(words), 1)
     lower_words = [t.lower_ for t in words]
@@ -118,8 +136,8 @@ def extract_paper_features(doc, analyzer):
     has_quote = float(any(t.text in {'"', "``", "''", "“", "”", "'"} for t in doc))
     long_words = sum(1 for t in words if len(t.text) >= 7)
     modal_count = sum(1 for t in doc if t.tag_ == "MD")
-    compound = analyzer.polarity_scores(doc.text)["compound"]
-    fk_grade = textstat.flesch_kincaid_grade(doc.text)
+    compound = float(analyzer.polarity_scores(doc.text)["compound"])
+    fk_grade = float(textstat.flesch_kincaid_grade(doc.text))
 
     return {
         "n_words": float(len(words)),
@@ -134,7 +152,13 @@ def extract_paper_features(doc, analyzer):
     }
 
 
-def print_table(title, rows, labels, batches):
+def print_table(
+    title: str,
+    rows: list[dict[str, float]],
+    labels: np.ndarray,
+    batches: list[np.ndarray],
+) -> None:
+    """Print class means, global difference, and 5-batch sign consistency for each feature."""
     print(f"\n=== {title} ===")
     print(f"{'Feature':<22} | {'Causal':>7} | {'NonCau':>7} | {'Diff':>7} | {'5-Batch':>15}")
     print("-" * 68)
@@ -149,7 +173,8 @@ def print_table(title, rows, labels, batches):
         print(f"{name:<22} | {m1:>7.3f} | {m0:>7.3f} | {diff:>+7.3f} | {same}/5 (±{std:.3f})")
 
 
-def main():
+def main() -> None:
+    """Run statistical feature comparison across 5 stratified random batches on train."""
     rows = [json.loads(line) for line in TRAIN_PATH.read_text(encoding="utf-8").splitlines() if line]
     texts = [r["text"] for r in rows]
     labels = np.array([int(r["label"]) for r in rows])
