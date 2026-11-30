@@ -55,6 +55,7 @@ def main():
         max_grad_norm=1.0,
         bf16=True,
         seed=args.seed,
+        full_determinism=True,
         save_strategy="no",
         eval_strategy="no",
         report_to="none",
