@@ -1,15 +1,27 @@
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from torch.utils.data import Dataset
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+FEATURES_DIR = Path(__file__).resolve().parent.parent / "features_cache"
 MAX_LENGTH = 256
 
 
 def read_split(split):
     path = DATA_DIR / f"causality-detection-{split}.jsonl"
     return pd.read_json(path, lines=True).to_dict("records")
+
+
+def load_features(split, families, indices):
+    data = np.load(FEATURES_DIR / f"subtask1_{split}.npz", allow_pickle=False)
+    unknown = set(families) - set(data["family_names"])
+    if unknown:
+        raise ValueError(f"unknown feature families: {sorted(unknown)}")
+    columns = np.isin(data["family_names"], families)
+    by_index = dict(zip(data["indices"], data["X"][:, columns]))
+    return np.stack([by_index[index] for index in indices]).astype(np.float32)
 
 
 class CausalityDataset(Dataset):
