@@ -2,19 +2,17 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-export PATH="$HOME/.local/bin:$PATH"
-command -v uv >/dev/null || python3 -m pip install --user uv
+PYTHON="$(command -v python3.10 || command -v python3)"
+version="$("$PYTHON" -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
+[ "$version" = "3.10" ] || echo "warning: $PYTHON is Python $version, the project uses 3.10" >&2
 
-uv venv --python 3.10 .venv
+[ -d .venv ] || "$PYTHON" -m venv .venv
 source .venv/bin/activate
+python -m pip install --upgrade pip
 
-export UV_HTTP_TIMEOUT=600
 # cu130 needs NVIDIA driver 580+ (CERV -> 580)
-uv pip install "torch==2.14.1+cu130" \
-  --index-url https://download.pytorch.org/whl/cu130 \
-  --extra-index-url https://pypi.org/simple \
-  --index-strategy unsafe-best-match
-uv pip install -r requirements.txt
+python -m pip install "torch==2.14.1" --index-url https://download.pytorch.org/whl/cu130
+python -m pip install -r requirements.txt
 python -m spacy download en_core_web_sm
 
 mkdir -p data
