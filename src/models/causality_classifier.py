@@ -29,7 +29,7 @@ class CausalityClassifier(nn.Module):
         pooled = (hidden * mask).sum(dim=1) / mask.sum(dim=1).clamp(min=1)
         fused = self.llm_projection(pooled)
         if self.feature_projection is not None:
-            fused = fused + self.feature_projection(features)
+            fused = fused + self.feature_projection(features.float())
         logits = self.classifier(fused)
         loss = nn.functional.cross_entropy(logits, labels) if labels is not None else None
         return SequenceClassifierOutput(loss=loss, logits=logits)
