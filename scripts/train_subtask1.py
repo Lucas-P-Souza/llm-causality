@@ -26,6 +26,7 @@ def parse_args():
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--learning-rate", type=float, default=1e-5)
     parser.add_argument("--head-learning-rate", type=float, default=1e-4)
+    parser.add_argument("--families", nargs="*", default=[])
     return parser.parse_args()
 
 
@@ -34,8 +35,9 @@ def main():
     set_seed(args.seed)
 
     tokenizer = AutoTokenizer.from_pretrained(args.model)
-    train_dataset = CausalityDataset("train", tokenizer)
-    model = CausalityClassifier(args.model)
+    train_dataset = CausalityDataset("train", tokenizer, args.families)
+    num_features = train_dataset.features.shape[1] if args.families else 0
+    model = CausalityClassifier(args.model, num_features=num_features)
     head_params = [p for n, p in model.named_parameters() if not n.startswith("encoder.")]
     optimizer = torch.optim.AdamW(
         [
@@ -66,7 +68,7 @@ def main():
     )
     train_result = trainer.train()
 
-    dev_dataset = CausalityDataset("dev", tokenizer)
+    dev_dataset = CausalityDataset("dev", tokenizer, args.families)
     output = trainer.predict(dev_dataset)
     logits = torch.tensor(output.predictions)
     y_pred = logits.argmax(dim=-1).tolist()
@@ -79,6 +81,8 @@ def main():
         "task": "subtask1",
         "model_name": args.model,
         "seed": args.seed,
+        "families": args.families,
+        "num_ling_features": num_features,
         "dev_macro_f1": f1_score(y_true, y_pred, average="macro"),
         "dev_accuracy": accuracy_score(y_true, y_pred),
         "dev_precision": precision.tolist(),
