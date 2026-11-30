@@ -90,6 +90,7 @@ def main():
         "dev_recall": recall.tolist(),
         "dev_f1": f1.tolist(),
         "train_loss": train_result.training_loss,
+        "args": vars(args),
     }
     output_dir = Path(args.output_dir)
     (output_dir / "metrics.json").write_text(json.dumps(metrics, indent=2))
