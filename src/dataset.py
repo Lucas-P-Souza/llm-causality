@@ -14,8 +14,8 @@ def read_split(split):
     return pd.read_json(path, lines=True).to_dict("records")
 
 
-def load_features(split, families, indices):
-    data = np.load(FEATURES_DIR / f"subtask1_{split}.npz", allow_pickle=False)
+def load_features(split, families, indices, features_dir=FEATURES_DIR):
+    data = np.load(Path(features_dir) / f"subtask1_{split}.npz", allow_pickle=False)
     unknown = set(families) - set(data["family_names"])
     if unknown:
         raise ValueError(f"unknown feature families: {sorted(unknown)}")
@@ -25,13 +25,15 @@ def load_features(split, families, indices):
 
 
 class CausalityDataset(Dataset):
-    def __init__(self, split, tokenizer, families=(), max_length=MAX_LENGTH):
+    def __init__(self, split, tokenizer, families=(), features_dir=FEATURES_DIR, max_length=MAX_LENGTH):
         self.rows = read_split(split)
         self.encodings = tokenizer(
             [row["text"] for row in self.rows], truncation=True, max_length=max_length
         )
         self.features = (
-            load_features(split, families, [row["index"] for row in self.rows]) if families else None
+            load_features(split, families, [row["index"] for row in self.rows], features_dir)
+            if families
+            else None
         )
 
     def __len__(self):

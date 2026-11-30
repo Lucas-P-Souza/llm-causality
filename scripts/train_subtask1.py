@@ -27,6 +27,7 @@ def parse_args():
     parser.add_argument("--learning-rate", type=float, default=1e-5)
     parser.add_argument("--head-learning-rate", type=float, default=1e-4)
     parser.add_argument("--families", nargs="*", default=[])
+    parser.add_argument("--features-dir", default="features_cache")
     return parser.parse_args()
 
 
@@ -35,7 +36,7 @@ def main():
     set_seed(args.seed)
 
     tokenizer = AutoTokenizer.from_pretrained(args.model)
-    train_dataset = CausalityDataset("train", tokenizer, args.families)
+    train_dataset = CausalityDataset("train", tokenizer, args.families, args.features_dir)
     num_features = train_dataset.features.shape[1] if args.families else 0
     model = CausalityClassifier(args.model, num_features=num_features)
     head_params = [p for n, p in model.named_parameters() if not n.startswith("encoder.")]
@@ -69,7 +70,7 @@ def main():
     )
     train_result = trainer.train()
 
-    dev_dataset = CausalityDataset("dev", tokenizer, args.families)
+    dev_dataset = CausalityDataset("dev", tokenizer, args.families, args.features_dir)
     output = trainer.predict(dev_dataset)
     logits = torch.tensor(output.predictions)
     y_pred = logits.argmax(dim=-1).tolist()
