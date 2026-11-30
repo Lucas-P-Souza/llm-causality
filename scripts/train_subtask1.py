@@ -25,6 +25,7 @@ def parse_args():
     parser.add_argument("--epochs", type=int, default=3)
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--learning-rate", type=float, default=1e-5)
+    parser.add_argument("--head-learning-rate", type=float, default=1e-4)
     return parser.parse_args()
 
 
@@ -35,14 +36,20 @@ def main():
     tokenizer = AutoTokenizer.from_pretrained(args.model)
     train_dataset = CausalityDataset("train", tokenizer)
     model = CausalityClassifier(args.model)
+    head_params = [p for n, p in model.named_parameters() if not n.startswith("encoder.")]
+    optimizer = torch.optim.AdamW(
+        [
+            {"params": model.encoder.parameters(), "lr": args.learning_rate},
+            {"params": head_params, "lr": args.head_learning_rate},
+        ],
+        weight_decay=0.01,
+    )
 
     training_args = TrainingArguments(
         output_dir=args.output_dir,
         num_train_epochs=args.epochs,
         per_device_train_batch_size=args.batch_size,
-        learning_rate=args.learning_rate,
         warmup_steps=0.1,
-        weight_decay=0.01,
         max_grad_norm=1.0,
         bf16=True,
         seed=args.seed,
@@ -55,6 +62,7 @@ def main():
         args=training_args,
         train_dataset=train_dataset,
         data_collator=DataCollatorWithPadding(tokenizer),
+        optimizers=(optimizer, None),
     )
     train_result = trainer.train()
 
