@@ -1,8 +1,9 @@
-"""Extract, scale, and cache linguistic feature matrices for Sub-Tasks 1 and 2."""
+"""Extract, scale, and cache linguistic feature matrices for all three sub-tasks."""
 
 from __future__ import annotations
 
 import argparse
+import re
 from pathlib import Path
 
 import spacy
@@ -28,6 +29,7 @@ EXTRACTORS: dict[str, ExtractorFn] = {
 TASK_PREFIX = {
     "subtask1": "causality-detection",
     "subtask2": "causal-candidate-extraction",
+    "subtask3": "causality-identification",
 }
 
 
@@ -49,12 +51,14 @@ def main() -> None:
 
     train_rows = read_jsonl(data_dir / f"{prefix}-train.jsonl")
     dev_rows = read_jsonl(data_dir / f"{prefix}-dev.jsonl")
+    for row in train_rows + dev_rows:
+        row["text"] = re.sub(r"</?e[01]>", "", row["text"])
 
     nlp = spacy.load("en_core_web_sm", disable=["ner"])
     train_docs = list(nlp.pipe([r["text"] for r in train_rows], batch_size=128))
     dev_docs = list(nlp.pipe([r["text"] for r in dev_rows], batch_size=128))
 
-    if args.task == "subtask1":
+    if args.task != "subtask2":
         X_train, feat_names, fam_names = build_matrix(train_docs, args.families, EXTRACTORS)
         X_dev, dev_feat_names, _ = build_matrix(dev_docs, args.families, EXTRACTORS)
         assert feat_names == dev_feat_names
