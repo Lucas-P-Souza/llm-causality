@@ -20,6 +20,7 @@ from src.models.causality_classifier import CausalityClassifier
 
 
 TASKS = {1: "causality-detection", 3: "causality-identification"}
+NUM_LABELS = {1: 2, 3: 3}
 
 
 def parse_args():
@@ -56,7 +57,9 @@ def main():
         eval_rows = [train_dataset.rows[i] for i in eval_idx]
         eval_dataset = Subset(train_dataset, eval_idx)
         train_dataset = Subset(train_dataset, train_idx)
-    model = CausalityClassifier(args.model, num_features=num_features)
+    model = CausalityClassifier(
+        args.model, num_labels=NUM_LABELS[args.subtask], num_features=num_features
+    )
     head_params = [p for n, p in model.named_parameters() if not n.startswith("encoder.")]
     optimizer = torch.optim.AdamW(
         [
