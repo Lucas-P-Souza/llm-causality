@@ -8,6 +8,7 @@ from sklearn.metrics import accuracy_score, f1_score, precision_recall_fscore_su
 from sklearn.model_selection import StratifiedKFold
 from torch.utils.data import Subset
 from transformers import (
+    AddedToken,
     AutoTokenizer,
     DataCollatorWithPadding,
     Trainer,
@@ -48,11 +49,17 @@ def main():
 
     tokenizer = AutoTokenizer.from_pretrained(args.model)
     if args.pooling == "markers":
-        tokenizer.add_tokens(MARKERS, special_tokens=True)
+        markers = [AddedToken(m, special=True, lstrip=True, normalized=False) for m in MARKERS]
+        tokenizer.add_tokens(markers, special_tokens=True)
     task = TASKS[args.subtask]
-    train_dataset = CausalityDataset("train", tokenizer, args.families, args.features_dir, task=task)
+    markers_pooling = args.pooling == "markers"
+    train_dataset = CausalityDataset(
+        "train", tokenizer, args.families, args.features_dir, task=task, space_after_markers=markers_pooling
+    )
     num_features = train_dataset.features.shape[1] if args.families else 0
-    eval_dataset = CausalityDataset("dev", tokenizer, args.families, args.features_dir, task=task)
+    eval_dataset = CausalityDataset(
+        "dev", tokenizer, args.families, args.features_dir, task=task, space_after_markers=markers_pooling
+    )
     eval_rows = eval_dataset.rows
     if args.fold is not None:
         labels = [row["label"] for row in train_dataset.rows]

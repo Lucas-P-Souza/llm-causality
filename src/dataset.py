@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import numpy as np
@@ -33,11 +34,13 @@ class CausalityDataset(Dataset):
         features_dir=FEATURES_DIR,
         max_length=MAX_LENGTH,
         task="causality-detection",
+        space_after_markers=False,
     ):
         self.rows = read_split(split, task)
-        self.encodings = tokenizer(
-            [row["text"] for row in self.rows], truncation=True, max_length=max_length
-        )
+        texts = [row["text"] for row in self.rows]
+        if space_after_markers:
+            texts = [re.sub(r"(<e[01]>)\s*", r"\1 ", text) for text in texts]
+        self.encodings = tokenizer(texts, truncation=True, max_length=max_length)
         self.features = (
             load_features(split, families, [row["index"] for row in self.rows], features_dir)
             if families
