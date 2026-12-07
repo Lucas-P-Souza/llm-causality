@@ -61,8 +61,14 @@ def main():
         eval_rows = [train_dataset.rows[i] for i in eval_idx]
         eval_dataset = Subset(train_dataset, eval_idx)
         train_dataset = Subset(train_dataset, train_idx)
+    marker_ids = ()
+    if args.pooling == "markers":
+        marker_ids = tokenizer.convert_tokens_to_ids(["<e0>", "<e1>"])
     model = CausalityClassifier(
-        args.model, num_labels=NUM_LABELS[args.subtask], num_features=num_features
+        args.model,
+        num_labels=NUM_LABELS[args.subtask],
+        num_features=num_features,
+        marker_ids=marker_ids,
     )
     if args.pooling == "markers":
         model.encoder.resize_token_embeddings(len(tokenizer))
