@@ -9,8 +9,8 @@ FEATURES_DIR = Path(__file__).resolve().parent.parent / "features_cache"
 MAX_LENGTH = 256
 
 
-def read_split(split):
-    path = DATA_DIR / f"causality-detection-{split}.jsonl"
+def read_split(split, task="causality-detection"):
+    path = DATA_DIR / f"{task}-{split}.jsonl"
     return pd.read_json(path, lines=True).to_dict("records")
 
 
