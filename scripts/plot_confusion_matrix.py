@@ -5,6 +5,12 @@ import pandas as pd
 from sklearn.metrics import ConfusionMatrixDisplay
 
 
+CLASS_NAMES = {
+    2: ["non causal", "causal"],
+    3: ["uncausal", "causal", "countercausal"],
+}
+
+
 def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -21,10 +27,12 @@ def main():
         pd.read_json(Path(run) / "dev_predictions.jsonl", lines=True)
         for run in args.runs
     )
+    class_names = CLASS_NAMES[len(predictions["probs"].iloc[0])]
     display = ConfusionMatrixDisplay.from_predictions(
         predictions["y_true"],
         predictions["y_pred"],
-        display_labels=["non causal", "causal"],
+        labels=range(len(class_names)),
+        display_labels=class_names,
         normalize="true",
         values_format=".1%",
         cmap="Blues",
