@@ -97,7 +97,7 @@ def main():
     y_true = output.label_ids.tolist()
 
     precision, recall, f1, _ = precision_recall_fscore_support(
-        y_true, y_pred, labels=[0, 1], zero_division=0
+        y_true, y_pred, labels=list(range(NUM_LABELS[args.subtask])), zero_division=0
     )
     metrics = {
         "task": f"subtask{args.subtask}",
