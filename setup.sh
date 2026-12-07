@@ -20,3 +20,6 @@ for task in causality-detection causal-candidate-extraction causality-identifica
       "https://zenodo.org/api/records/18183665/files/$file/content"
   done
 done
+
+[ -f "data/causenet-precision.jsonl.bz2" ] || curl -fsSL -o "data/causenet-precision.jsonl.bz2" \
+  "https://groups.uni-paderborn.de/wdqa/causenet/causality-graphs/causenet-precision.jsonl.bz2"
