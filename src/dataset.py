@@ -8,6 +8,7 @@ from torch.utils.data import Dataset
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 FEATURES_DIR = Path(__file__).resolve().parent.parent / "features_cache"
 MAX_LENGTH = 256
+FEATURE_PREFIX = {"causality-detection": "subtask1", "causality-identification": "subtask3"}
 
 
 def read_split(split, task="causality-detection"):
@@ -15,8 +16,8 @@ def read_split(split, task="causality-detection"):
     return pd.read_json(path, lines=True).to_dict("records")
 
 
-def load_features(split, families, indices, features_dir=FEATURES_DIR):
-    data = np.load(Path(features_dir) / f"subtask1_{split}.npz", allow_pickle=False)
+def load_features(split, families, indices, features_dir=FEATURES_DIR, prefix="subtask1"):
+    data = np.load(Path(features_dir) / f"{prefix}_{split}.npz", allow_pickle=False)
     unknown = set(families) - set(data["family_names"])
     if unknown:
         raise ValueError(f"unknown feature families: {sorted(unknown)}")
@@ -42,7 +43,9 @@ class CausalityDataset(Dataset):
             texts = [re.sub(r"(<e[01]>)\s*", r"\1 ", text) for text in texts]
         self.encodings = tokenizer(texts, truncation=True, max_length=max_length)
         self.features = (
-            load_features(split, families, [row["index"] for row in self.rows], features_dir)
+            load_features(
+                split, families, [row["index"] for row in self.rows], features_dir, FEATURE_PREFIX[task]
+            )
             if families
             else None
         )
