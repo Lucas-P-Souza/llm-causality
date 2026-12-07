@@ -3,7 +3,7 @@ cd "$(dirname "$0")/.."
 
 OUT=${OUT:-outputs/cv}
 FEATURES=${FEATURES:-features_cache}
-TRAIN="python -m scripts.train_subtask1 --seed 42 --features-dir $FEATURES"
+TRAIN="python -m scripts.train_classifier --seed 42 --features-dir $FEATURES"
 
 FOLDS=${@:-0 1 2 3 4}
 
