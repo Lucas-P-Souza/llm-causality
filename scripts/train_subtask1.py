@@ -21,11 +21,13 @@ from src.models.causality_classifier import CausalityClassifier
 
 TASKS = {1: "causality-detection", 3: "causality-identification"}
 NUM_LABELS = {1: 2, 3: 3}
+MARKERS = ["<e0>", "</e0>", "<e1>", "</e1>"]
 
 
 def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("--subtask", type=int, choices=TASKS, default=1)
+    parser.add_argument("--pooling", choices=["mean", "markers"], default="mean")
     parser.add_argument("--model", default="roberta-large")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output-dir", default="outputs/subtask1_llm_only")
@@ -45,6 +47,8 @@ def main():
     set_seed(args.seed)
 
     tokenizer = AutoTokenizer.from_pretrained(args.model)
+    if args.pooling == "markers":
+        tokenizer.add_tokens(MARKERS, special_tokens=True)
     task = TASKS[args.subtask]
     train_dataset = CausalityDataset("train", tokenizer, args.families, args.features_dir, task=task)
     num_features = train_dataset.features.shape[1] if args.families else 0
@@ -60,6 +64,8 @@ def main():
     model = CausalityClassifier(
         args.model, num_labels=NUM_LABELS[args.subtask], num_features=num_features
     )
+    if args.pooling == "markers":
+        model.encoder.resize_token_embeddings(len(tokenizer))
     head_params = [p for n, p in model.named_parameters() if not n.startswith("encoder.")]
     optimizer = torch.optim.AdamW(
         [
