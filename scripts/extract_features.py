@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import re
 from pathlib import Path
 
 import spacy
@@ -14,6 +13,7 @@ from src.features.base import ExtractorFn, build_matrix, read_jsonl, save_npz, s
 from src.features.causal_connective_features import extract_causal_connective_features
 from src.features.causal_predicate_features import extract_causal_predicate_features
 from src.features.discourse_features import extract_discourse_features
+from src.features.span_pair_features import extract_span_pair_features, parse_spans
 from src.features.style_features import extract_style_features
 from src.features.syntax_features import extract_syntax_features
 from src.features.token_features import TOKEN_EXTRACTORS, build_token_matrix, save_token_npz
@@ -51,16 +51,23 @@ def main() -> None:
 
     train_rows = read_jsonl(data_dir / f"{prefix}-train.jsonl")
     dev_rows = read_jsonl(data_dir / f"{prefix}-dev.jsonl")
-    for row in train_rows + dev_rows:
-        row["text"] = re.sub(r"</?e[01]>", "", row["text"])
+    extractors, families = EXTRACTORS, args.families
+    if args.task == "subtask3":
+        extractors = {**EXTRACTORS, "span_pair": extract_span_pair_features}
+        families = [*args.families, "span_pair"]
+        for row in train_rows + dev_rows:
+            row["text"], *row["spans"] = parse_spans(row["text"])
 
     nlp = spacy.load("en_core_web_sm", disable=["ner"])
     train_docs = list(nlp.pipe([r["text"] for r in train_rows], batch_size=128))
     dev_docs = list(nlp.pipe([r["text"] for r in dev_rows], batch_size=128))
+    if args.task == "subtask3":
+        for doc, row in zip(train_docs + dev_docs, train_rows + dev_rows):
+            doc.user_data["spans"] = row["spans"]
 
     if args.task != "subtask2":
-        X_train, feat_names, fam_names = build_matrix(train_docs, args.families, EXTRACTORS)
-        X_dev, dev_feat_names, _ = build_matrix(dev_docs, args.families, EXTRACTORS)
+        X_train, feat_names, fam_names = build_matrix(train_docs, families, extractors)
+        X_dev, dev_feat_names, _ = build_matrix(dev_docs, families, extractors)
         assert feat_names == dev_feat_names
 
         X_train, X_dev = scale_splits(X_train, X_dev)
