@@ -17,6 +17,7 @@ FAMILY_NAMES = (
     "causal_connectives",
     "causal_predicates",
     "syntax",
+    "causenet",
 )
 
 ExtractorFn = Callable[[list[Doc]], list[dict[str, float]]]

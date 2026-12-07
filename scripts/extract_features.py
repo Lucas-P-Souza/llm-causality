@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 from src.features.base import ExtractorFn, build_matrix, read_jsonl, save_npz, scale_splits
 from src.features.causal_connective_features import extract_causal_connective_features
 from src.features.causal_predicate_features import extract_causal_predicate_features
+from src.features.causenet_features import extract_causenet_features
 from src.features.discourse_features import extract_discourse_features
 from src.features.style_features import extract_style_features
 from src.features.syntax_features import extract_syntax_features
@@ -23,6 +24,7 @@ EXTRACTORS: dict[str, ExtractorFn] = {
     "causal_connectives": extract_causal_connective_features,
     "causal_predicates": extract_causal_predicate_features,
     "syntax": extract_syntax_features,
+    "causenet": extract_causenet_features,
 }
 
 TASK_PREFIX = {
@@ -38,10 +40,16 @@ def main() -> None:
     parser.add_argument(
         "--families",
         nargs="+",
-        default=list(EXTRACTORS),
+        default=None,
         choices=list(EXTRACTORS),
     )
     args = parser.parse_args()
+
+    available = EXTRACTORS if args.task == "subtask1" else TOKEN_EXTRACTORS
+    families = args.families if args.families is not None else list(available)
+    unknown = sorted(set(families) - set(available))
+    if unknown:
+        parser.error(f"Unsupported families for {args.task}: {unknown}")
 
     data_dir = ROOT / "data"
     cache_dir = ROOT / "features_cache"
@@ -55,8 +63,8 @@ def main() -> None:
     dev_docs = list(nlp.pipe([r["text"] for r in dev_rows], batch_size=128))
 
     if args.task == "subtask1":
-        X_train, feat_names, fam_names = build_matrix(train_docs, args.families, EXTRACTORS)
-        X_dev, dev_feat_names, _ = build_matrix(dev_docs, args.families, EXTRACTORS)
+        X_train, feat_names, fam_names = build_matrix(train_docs, families, EXTRACTORS)
+        X_dev, dev_feat_names, _ = build_matrix(dev_docs, families, EXTRACTORS)
         assert feat_names == dev_feat_names
 
         X_train, X_dev = scale_splits(X_train, X_dev)
@@ -76,10 +84,10 @@ def main() -> None:
         )
     else:
         X_train, tr_spans, tr_offsets, feat_names, fam_names = build_token_matrix(
-            train_docs, args.families, TOKEN_EXTRACTORS
+            train_docs, families, TOKEN_EXTRACTORS
         )
         X_dev, dev_spans, dev_offsets, dev_feat_names, _ = build_token_matrix(
-            dev_docs, args.families, TOKEN_EXTRACTORS
+            dev_docs, families, TOKEN_EXTRACTORS
         )
         assert feat_names == dev_feat_names
 
