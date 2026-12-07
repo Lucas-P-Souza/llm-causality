@@ -95,12 +95,26 @@ def build_matrix(
     return X, feature_names, family_names
 
 
-def scale_splits(X_train: np.ndarray, X_dev: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Standardize features by fitting StandardScaler on train only to prevent leakage."""
+def scale_splits(
+    X_train: np.ndarray,
+    X_dev: np.ndarray,
+    clip_limit: float = 3.0,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Standardize features on train only and clip extreme z-scores.
+
+    Args:
+        X_train: Raw training feature matrix of shape (N_train, m).
+        X_dev: Raw development feature matrix of shape (N_dev, m).
+        clip_limit: Symmetric z-score bound applied after scaling.
+
+    Returns:
+        Tuple of scaled and clipped float32 matrices (X_train_scaled, X_dev_scaled).
+    """
     scaler = StandardScaler()
-    X_train_scaled = scaler.fit_transform(X_train).astype(np.float32)
-    X_dev_scaled = scaler.transform(X_dev).astype(np.float32)
-    return X_train_scaled, X_dev_scaled
+    # Clip extreme z-scores from short sentences to keep linear projection stable.
+    X_train_scaled = np.clip(scaler.fit_transform(X_train), -clip_limit, clip_limit)
+    X_dev_scaled = np.clip(scaler.transform(X_dev), -clip_limit, clip_limit)
+    return X_train_scaled.astype(np.float32), X_dev_scaled.astype(np.float32)
 
 
 def save_npz(

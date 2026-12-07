@@ -7,19 +7,15 @@ from spacy.tokens import Doc
 from src.features.base import doc_words
 
 SPEECH_VERBS = {"say", "tell", "claim", "state", "report", "ask", "add"}
-QUOTES = {'"', "``", "''", "“", "”", "'"}
-LONG_WORD_MIN_LEN = 7
+# Exclude standalone single quote "'" to avoid matching possessive apostrophes.
+QUOTES = {'"', "``", "''", "“", "”"}
 
 
-def extract_style_features(
-    docs: list[Doc],
-    long_word_min_len: int = LONG_WORD_MIN_LEN,
-) -> list[dict[str, float]]:
-    """Compute sentence length, word length, TTR, quotes, speech verbs, and long-word rate.
+def extract_style_features(docs: list[Doc]) -> list[dict[str, float]]:
+    """Compute sentence length, word length, TTR, quotes, and speech-verb rate.
 
     Args:
         docs: Parsed spaCy Doc objects for one dataset split.
-        long_word_min_len: Minimum character length to count a word as long.
 
     Returns:
         List of feature dicts aligned with the input docs.
@@ -39,8 +35,6 @@ def extract_style_features(
                 "ttr": len(set(lower_words)) / n_words,
                 "has_quote": float(any(t.text in QUOTES for t in doc)),
                 "speech_verb_rate": speech_verbs / n_words,
-                "long_word_rate": sum(1 for t in words if len(t.text) >= long_word_min_len)
-                / n_words,
             }
         )
     return rows
