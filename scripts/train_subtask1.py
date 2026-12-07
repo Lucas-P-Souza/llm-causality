@@ -19,8 +19,12 @@ from src.dataset import CausalityDataset
 from src.models.causality_classifier import CausalityClassifier
 
 
+TASKS = {1: "causality-detection", 3: "causality-identification"}
+
+
 def parse_args():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--subtask", type=int, choices=TASKS, default=1)
     parser.add_argument("--model", default="roberta-large")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output-dir", default="outputs/subtask1_llm_only")
@@ -40,9 +44,10 @@ def main():
     set_seed(args.seed)
 
     tokenizer = AutoTokenizer.from_pretrained(args.model)
-    train_dataset = CausalityDataset("train", tokenizer, args.families, args.features_dir)
+    task = TASKS[args.subtask]
+    train_dataset = CausalityDataset("train", tokenizer, args.families, args.features_dir, task=task)
     num_features = train_dataset.features.shape[1] if args.families else 0
-    eval_dataset = CausalityDataset("dev", tokenizer, args.families, args.features_dir)
+    eval_dataset = CausalityDataset("dev", tokenizer, args.families, args.features_dir, task=task)
     eval_rows = eval_dataset.rows
     if args.fold is not None:
         labels = [row["label"] for row in train_dataset.rows]
@@ -92,7 +97,7 @@ def main():
         y_true, y_pred, labels=[0, 1], zero_division=0
     )
     metrics = {
-        "task": "subtask1",
+        "task": f"subtask{args.subtask}",
         "model_name": args.model,
         "seed": args.seed,
         "families": args.families,
