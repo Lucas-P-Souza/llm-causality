@@ -25,8 +25,16 @@ def load_features(split, families, indices, features_dir=FEATURES_DIR):
 
 
 class CausalityDataset(Dataset):
-    def __init__(self, split, tokenizer, families=(), features_dir=FEATURES_DIR, max_length=MAX_LENGTH):
-        self.rows = read_split(split)
+    def __init__(
+        self,
+        split,
+        tokenizer,
+        families=(),
+        features_dir=FEATURES_DIR,
+        max_length=MAX_LENGTH,
+        task="causality-detection",
+    ):
+        self.rows = read_split(split, task)
         self.encodings = tokenizer(
             [row["text"] for row in self.rows], truncation=True, max_length=max_length
         )
